@@ -125,6 +125,11 @@ input {
   border-color: var(--accent);
 }
 
+.csv-actions .primary-button,
+.csv-actions .reset-button {
+  flex: 1;
+}
+
 .drag-handle,
 .qty-button,
 .reset-button {
@@ -320,6 +325,21 @@ input {
 .empty-state {
   margin: 24px 8px;
   color: var(--muted);
+}
+
+.csv-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.csv-input {
+  display: none;
+}
+
+.import-error {
+  margin: 0 0 16px;
+  color: var(--danger);
 }
 
 .add-form,

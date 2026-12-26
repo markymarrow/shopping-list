@@ -179,6 +179,10 @@ export function useItems() {
     )
   }
 
+  function replaceItems(nextItems) {
+    items.value = nextItems.map(normalizeItem).filter(Boolean)
+  }
+
   return {
     items,
     addItem,
@@ -189,5 +193,6 @@ export function useItems() {
     setQuantity,
     reorderItems,
     clearPurchased,
+    replaceItems,
   }
 }

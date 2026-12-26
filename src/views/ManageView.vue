@@ -1,10 +1,13 @@
 <script setup>
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { csvToItems, itemsToCsv } from '../csv'
 import { useItems } from '../composables/useItems'
 
 const router = useRouter()
-const { items, addItem, updateItem, removeItem } = useItems()
+const { items, addItem, updateItem, removeItem, replaceItems } = useItems()
+const importInput = ref(null)
+const importError = ref('')
 
 const draft = reactive({
   title: '',
@@ -29,6 +32,43 @@ function onField(id, field, event) {
 function onPurchased(id, event) {
   updateItem(id, { purchased: event.target.checked })
 }
+
+function exportCsv() {
+  const blob = new Blob([itemsToCsv(items.value)], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'shop-items.csv'
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+function openImport() {
+  importError.value = ''
+  importInput.value?.click()
+}
+
+async function onImport(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) {
+    return
+  }
+
+  try {
+    const imported = csvToItems(await file.text())
+    const confirmed = window.confirm(
+      `Replace the current list with ${imported.length} imported item${imported.length === 1 ? '' : 's'}?`,
+    )
+    if (!confirmed) {
+      return
+    }
+    replaceItems(imported)
+    importError.value = ''
+  } catch (error) {
+    importError.value = error instanceof Error ? error.message : 'Could not import CSV.'
+  }
+}
 </script>
 
 <template>
@@ -41,6 +81,19 @@ function onPurchased(id, event) {
     </header>
 
     <main class="manage-pane">
+      <div class="csv-actions">
+        <button type="button" class="primary-button" @click="exportCsv">Export CSV</button>
+        <button type="button" class="reset-button" @click="openImport">Import CSV</button>
+        <input
+          ref="importInput"
+          class="csv-input"
+          type="file"
+          accept=".csv,text/csv"
+          @change="onImport"
+        />
+      </div>
+      <p v-if="importError" class="import-error">{{ importError }}</p>
+
       <form class="add-form" @submit.prevent="onAdd">
         <label>
           Title
