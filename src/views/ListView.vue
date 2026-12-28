@@ -166,9 +166,10 @@ onBeforeUnmount(() => {
 <template>
   <div class="screen">
     <header class="title-bar">
-      <h1>Shop</h1>
+      <span class="title-bar-brand">Shop</span>
+      <h1>This Week</h1>
       <button type="button" class="title-bar-button" @click="router.push({ name: 'this-week' })">
-        This week
+        Full List
       </button>
     </header>
 

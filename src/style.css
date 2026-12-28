@@ -55,13 +55,14 @@ input {
   color: var(--accent-text);
 }
 
-.title-bar h1 {
+.title-bar h1,
+.title-bar-brand {
   margin: 0;
   font-size: 1.15rem;
   font-weight: 650;
 }
 
-.title-bar h1:not(:first-child):not(:last-child) {
+.title-bar h1 {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);

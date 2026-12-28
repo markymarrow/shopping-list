@@ -142,9 +142,9 @@ function onSwipeUp(item) {
       <button type="button" class="title-bar-button" @click="router.push({ name: 'list' })">
         Back
       </button>
-      <h1>this week</h1>
+      <h1>Full List</h1>
       <button type="button" class="title-bar-button" @click="router.push({ name: 'items' })">
-        Items
+        Manage
       </button>
     </header>
 

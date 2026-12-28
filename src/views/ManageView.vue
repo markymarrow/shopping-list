@@ -77,7 +77,7 @@ async function onImport(event) {
       <button type="button" class="title-bar-button" @click="router.push({ name: 'this-week' })">
         Back
       </button>
-      <h1>Items</h1>
+      <h1>Manage Items</h1>
     </header>
 
     <main class="manage-pane">
