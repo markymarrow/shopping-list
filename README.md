@@ -4,10 +4,10 @@ Vue 3 PWA shopping list. Items are stored in `localStorage`.
 
 ## Run
 
-This project needs Node.js 20.19+ or 22.12+. If `node -v` still reports an older nvm version, use the system Node:
+This project is developed on Node.js 24.24.0.
 
 ```bash
-export PATH="/usr/bin:$PATH"
+nvm install
 npm install
 npm run dev
 ```
