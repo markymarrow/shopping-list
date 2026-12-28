@@ -1,14 +1,42 @@
 <script setup>
-import { reactive, ref } from 'vue'
+import { onBeforeUnmount, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useItems } from '../composables/useItems'
 
 const SWIPE_THRESHOLD = 64
+const ROW_GAP = 8 // matches the .week-list gap in style.css
+const MIN_SCROLL_SPEED = 120 // px per second
+const MAX_SCROLL_SPEED = 900
 
 const router = useRouter()
 const { items, setQuantity, resetPurchased, reorderItems, clearPurchased, updateItem } =
   useItems()
+const listEl = ref(null)
+const headerEl = ref(null)
+const footerEl = ref(null)
 const draggingId = ref(null)
+const drag = reactive({
+  pointerId: null,
+  startX: 0,
+  startY: 0,
+  clientX: 0,
+  clientY: 0,
+  dx: 0,
+  dy: 0,
+  fromIndex: 0,
+  toIndex: 0,
+  rowSpace: 0,
+  slotEnds: [],
+  startClientY: 0,
+  rowTop: 0,
+  rowHeight: 0,
+  viewTop: 0,
+  viewBottom: 0,
+  pageHeight: 0,
+})
+let scrollFrame = 0
+let lastFrameTime = null
+let scrollCarry = 0
 const editingId = ref(null)
 const swipeOffsets = ref({})
 const swipeState = {
@@ -33,26 +61,135 @@ function onQuantityInput(item, event) {
   setQuantity(item.id, event.target.value)
 }
 
+// The list keeps its order during a drag and rows only move by transform.
+// Reordering mid-drag would move the handle in the DOM and lose pointer capture.
 function onPointerDown(event, id) {
-  draggingId.value = id
-  event.currentTarget.setPointerCapture(event.pointerId)
-}
-
-function onPointerMove(event) {
-  if (!draggingId.value) {
+  if (draggingId.value || event.button !== 0) {
     return
   }
 
-  const target = document.elementFromPoint(event.clientX, event.clientY)
-  const row = target?.closest('[data-item-id]')
-  const overId = row?.dataset.itemId
-  if (overId && overId !== draggingId.value) {
-    reorderItems(draggingId.value, overId)
+  const rows = [...listEl.value.children].map((row) => row.getBoundingClientRect())
+  const index = items.value.findIndex((item) => item.id === id)
+  drag.pointerId = event.pointerId
+  drag.startX = event.clientX
+  drag.startY = event.clientY + window.scrollY
+  drag.clientX = event.clientX
+  drag.clientY = event.clientY
+  drag.fromIndex = index
+  drag.toIndex = index
+  drag.dx = 0
+  drag.dy = 0
+  drag.rowSpace = rows[index].height + ROW_GAP
+  drag.slotEnds = rows.map((rect) => rect.bottom + window.scrollY + ROW_GAP / 2)
+  drag.startClientY = event.clientY
+  drag.rowTop = rows[index].top
+  drag.rowHeight = rows[index].height
+  drag.viewTop = headerEl.value.getBoundingClientRect().bottom
+  drag.viewBottom = footerEl.value.getBoundingClientRect().top
+  // Measured now because the lifted row can stretch the page past its real end.
+  drag.pageHeight = document.documentElement.scrollHeight
+  draggingId.value = id
+  event.currentTarget.setPointerCapture(event.pointerId)
+  window.addEventListener('scroll', updateDrag, { passive: true })
+  lastFrameTime = null
+  scrollCarry = 0
+  scrollFrame = requestAnimationFrame(autoScroll)
+}
+
+// Scrolls while the lifted row overlaps a bar, faster the further it overlaps.
+function autoScroll(time) {
+  const elapsed = lastFrameTime == null ? 0 : Math.min(time - lastFrameTime, 50)
+  lastFrameTime = time
+  scrollFrame = requestAnimationFrame(autoScroll)
+
+  const moved = drag.clientY - drag.startClientY
+  const top = drag.rowTop + moved
+  const above = drag.viewTop - top
+  const below = top + drag.rowHeight - drag.viewBottom
+  let overlap = 0
+  if (moved < 0 && above > 0) {
+    overlap = -above
+  } else if (moved > 0 && below > 0) {
+    overlap = below
+  }
+  if (overlap === 0) {
+    scrollCarry = 0
+    return
+  }
+
+  const strength = Math.min(Math.abs(overlap) / drag.rowHeight, 1)
+  const speed = MIN_SCROLL_SPEED + (MAX_SCROLL_SPEED - MIN_SCROLL_SPEED) * strength
+  scrollCarry += (Math.sign(overlap) * speed * elapsed) / 1000
+  const step = Math.trunc(scrollCarry)
+  scrollCarry -= step
+
+  const maxScroll = Math.max(0, drag.pageHeight - window.innerHeight)
+  const target = Math.min(Math.max(window.scrollY + step, 0), maxScroll)
+  if (step !== 0 && target !== window.scrollY) {
+    window.scrollTo(window.scrollX, target)
+    updateDrag()
   }
 }
 
-function onPointerUp() {
+function onPointerMove(event) {
+  if (!draggingId.value || event.pointerId !== drag.pointerId) {
+    return
+  }
+  drag.clientX = event.clientX
+  drag.clientY = event.clientY
+  updateDrag()
+}
+
+function updateDrag() {
+  const pageY = drag.clientY + window.scrollY
+  drag.dx = drag.clientX - drag.startX
+  drag.dy = pageY - drag.startY
+  // Over a bar, aim for the nearest visible row rather than one hidden behind it.
+  const visibleY = Math.min(Math.max(drag.clientY, drag.viewTop), drag.viewBottom)
+  const slot = drag.slotEnds.findIndex((end) => visibleY + window.scrollY < end)
+  drag.toIndex = slot < 0 ? drag.slotEnds.length - 1 : slot
+}
+
+function onPointerUp(event) {
+  if (!draggingId.value || event.pointerId !== drag.pointerId) {
+    return
+  }
+  const fromId = draggingId.value
+  const toId = items.value[drag.toIndex]?.id
+  endDrag()
+  reorderItems(fromId, toId)
+}
+
+function onPointerCancel(event) {
+  if (event.pointerId === drag.pointerId) {
+    endDrag()
+  }
+}
+
+function endDrag() {
   draggingId.value = null
+  drag.pointerId = null
+  cancelAnimationFrame(scrollFrame)
+  window.removeEventListener('scroll', updateDrag)
+}
+
+onBeforeUnmount(endDrag)
+
+function rowStyle(index) {
+  if (!draggingId.value) {
+    return undefined
+  }
+  const { fromIndex, toIndex, rowSpace, dx, dy } = drag
+  if (index === fromIndex) {
+    return { transform: `translate(${dx}px, ${dy}px)` }
+  }
+  if (index > fromIndex && index <= toIndex) {
+    return { transform: `translateY(${-rowSpace}px)` }
+  }
+  if (index < fromIndex && index >= toIndex) {
+    return { transform: `translateY(${rowSpace}px)` }
+  }
+  return undefined
 }
 
 function startEdit(item) {
@@ -138,7 +275,7 @@ function onSwipeUp(item) {
 
 <template>
   <div class="screen">
-    <header class="title-bar">
+    <header ref="headerEl" class="title-bar">
       <button type="button" class="title-bar-button" @click="router.push({ name: 'list' })">
         Back
       </button>
@@ -150,12 +287,13 @@ function onSwipeUp(item) {
 
     <main class="week-pane">
       <p v-if="items.length === 0" class="empty-state">No items yet.</p>
-      <ul v-else class="week-list">
+      <ul v-else ref="listEl" class="week-list" :class="{ reordering: draggingId }">
         <li
-          v-for="item in items"
+          v-for="(item, index) in items"
           :key="item.id"
           class="week-row"
           :class="{ dragging: draggingId === item.id, purchased: item.purchased }"
+          :style="rowStyle(index)"
           :data-item-id="item.id"
         >
           <button
@@ -165,7 +303,7 @@ function onSwipeUp(item) {
             @pointerdown="onPointerDown($event, item.id)"
             @pointermove="onPointerMove"
             @pointerup="onPointerUp"
-            @pointercancel="onPointerUp"
+            @pointercancel="onPointerCancel"
           >
             ⋮⋮
           </button>
@@ -205,7 +343,7 @@ function onSwipeUp(item) {
       </ul>
     </main>
 
-    <footer class="bottom-bar">
+    <footer ref="footerEl" class="bottom-bar">
       <button type="button" class="primary-button clear-purchased" @click="clearPurchased">
         Clear Purchased
       </button>

@@ -121,9 +121,27 @@ input {
   color: var(--muted);
 }
 
+.week-pane {
+  overflow-x: clip;
+}
+
+.week-list.reordering {
+  user-select: none;
+}
+
+.week-list.reordering .week-row:not(.dragging) {
+  transition: transform 0.15s ease;
+}
+
 .week-row.dragging {
-  opacity: 0.7;
+  position: relative;
+  z-index: 5;
   border-color: var(--accent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+.week-row.dragging .drag-handle {
+  cursor: grabbing;
 }
 
 .csv-actions .primary-button,
