@@ -90,8 +90,8 @@ input {
     calc(var(--footer-height) + env(safe-area-inset-bottom) + 12px);
 }
 
-.manage-pane {
-  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+.manage-pane.has-error {
+  padding-bottom: calc(var(--footer-height) + env(safe-area-inset-bottom) + 72px);
 }
 
 .item-list,
@@ -197,7 +197,8 @@ input {
   cursor: default;
 }
 
-.clear-purchased {
+.clear-purchased,
+.toggle-purchased {
   width: 100%;
 }
 
@@ -334,7 +335,6 @@ input {
   border-top: 1px solid var(--border);
 }
 
-.show-purchased,
 .purchased-toggle {
   display: flex;
   align-items: center;
@@ -347,9 +347,13 @@ input {
 }
 
 .csv-actions {
-  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
   gap: 8px;
-  margin-bottom: 16px;
+}
+
+.csv-actions .reset-button {
+  padding: 7px 12px;
 }
 
 .csv-input {
@@ -357,7 +361,8 @@ input {
 }
 
 .import-error {
-  margin: 0 0 16px;
+  flex-basis: 100%;
+  margin: 8px 0 0;
   color: var(--danger);
 }
 

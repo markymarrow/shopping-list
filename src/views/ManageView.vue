@@ -80,20 +80,7 @@ async function onImport(event) {
       <h1>Manage Items</h1>
     </header>
 
-    <main class="manage-pane">
-      <div class="csv-actions">
-        <button type="button" class="primary-button" @click="exportCsv">Export CSV</button>
-        <button type="button" class="reset-button" @click="openImport">Import CSV</button>
-        <input
-          ref="importInput"
-          class="csv-input"
-          type="file"
-          accept=".csv,text/csv"
-          @change="onImport"
-        />
-      </div>
-      <p v-if="importError" class="import-error">{{ importError }}</p>
-
+    <main class="manage-pane" :class="{ 'has-error': importError }">
       <form class="add-form" @submit.prevent="onAdd">
         <label>
           Title
@@ -155,5 +142,18 @@ async function onImport(event) {
         </li>
       </ul>
     </main>
+
+    <footer class="bottom-bar csv-actions">
+      <p v-if="importError" class="import-error" role="alert">{{ importError }}</p>
+      <button type="button" class="primary-button" @click="exportCsv">Export CSV</button>
+      <button type="button" class="reset-button" @click="openImport">Import CSV</button>
+      <input
+        ref="importInput"
+        class="csv-input"
+        type="file"
+        accept=".csv,text/csv"
+        @change="onImport"
+      />
+    </footer>
   </div>
 </template>

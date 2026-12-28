@@ -204,10 +204,13 @@ onBeforeUnmount(() => {
     </main>
 
     <footer class="bottom-bar">
-      <label class="show-purchased">
-        <input v-model="showPurchased" type="checkbox" />
-        show purchased
-      </label>
+      <button
+        type="button"
+        class="primary-button toggle-purchased"
+        @click="showPurchased = !showPurchased"
+      >
+        {{ showPurchased ? 'Hide Purchased' : 'Show Purchased' }}
+      </button>
     </footer>
   </div>
 </template>
